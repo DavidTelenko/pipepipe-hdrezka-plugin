@@ -1,0 +1,58 @@
+{
+  "pluginId": "io.github.davidtelenko.hdrezka",
+  "name": "HDRezka",
+  "versionCode": 1,
+  "versionName": "0.1.0",
+  "apiVersion": "1.3",
+  "author": "David Telenko",
+  "entryClass": "io.github.davidtelenko.hdrezka.RezkaPlugin",
+  "issueUrl": "https://github.com/DavidTelenko/pipepipe-hdrezka-plugin/issues",
+  "description": "HDRezka: movies, series and cartoons with multiple voice-overs and subtitles.",
+  "icon": "icon.png",
+  "login": {
+    "url": "https://rezka.ag/",
+    "cookie": "techaro.lol-anubis-auth",
+    "title": "Pass the anti-bot check",
+    "summary": "Opens HDRezka in a web view. Wait until the check finishes and the site loads."
+  },
+  "settings": [
+    {
+      "key": "base_url",
+      "type": "string",
+      "title": "Mirror override",
+      "summary": "Optional mirror, e.g. https://rezka.ag. Empty = automatic discovery.",
+      "default": ""
+    },
+    {
+      "key": "max_quality",
+      "type": "select",
+      "title": "Preferred maximum quality",
+      "summary": "Streams above this are listed after the ones within it.",
+      "values": ["360p", "480p", "720p", "1080p", "2160p"],
+      "default": "720p"
+    },
+    {
+      "key": "delivery",
+      "type": "select",
+      "title": "Stream delivery",
+      "summary": "Auto prefers progressive MP4 and falls back to HLS.",
+      "values": ["auto", "mp4", "hls"],
+      "default": "auto"
+    },
+    {
+      "key": "max_translators",
+      "type": "select",
+      "title": "Voice-overs to load",
+      "summary": "Each voice-over costs one request when opening a video.",
+      "values": ["2", "4", "8", "16"],
+      "default": "8"
+    },
+    {
+      "key": "config_url",
+      "type": "string",
+      "title": "Remote config URL",
+      "summary": "JSON overriding selectors, endpoints and mirrors. Empty = bundled defaults only.",
+      "default": "https://raw.githubusercontent.com/DavidTelenko/pipepipe-hdrezka-plugin/main/config/remote-config.json"
+    }
+  ]
+}
