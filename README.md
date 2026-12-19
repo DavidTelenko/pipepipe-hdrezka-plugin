@@ -48,7 +48,7 @@ scripts/release.sh                         # publish a GitHub release
 
 ## Try it in PipePipe
 
-1. PipePipe ≥ 5.6.0 → Settings → Plugins → add repository
+1. PipePipe ≥ 5.6.0 → plugin settings (menu names may differ) → add repository
    `https://github.com/DavidTelenko/pipepipe-hdrezka-plugin/releases/latest/download/index.json`,
    install **HDRezka**, accept the trust prompt.
 2. Pick the HDRezka service, search for e.g. “matrix”.
