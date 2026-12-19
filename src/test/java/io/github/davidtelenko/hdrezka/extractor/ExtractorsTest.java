@@ -89,8 +89,8 @@ class ExtractorsTest {
         // 238 (default, 3 qualities), 56 (camrip, last); translator 1 answers failure and is skipped.
         assertEquals(6, v.size());
         assertEquals("Дубляж", v.get(0).getAudioTrackName());
-        assertEquals("720p", v.get(0).getResolution()); // within the 720p cap first
-        assertEquals(List.of("720p", "360p", "1080p"), v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
+        assertEquals("720p · Дубляж", v.get(0).getResolution()); // within the 720p cap first
+        assertEquals(List.of("720p · Дубляж", "360p · Дубляж", "1080p · Дубляж"), v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
         assertEquals("TS", v.get(3).getAudioTrackName());
         assertEquals("https://c.example/238/720.mp4", v.get(0).getContent());
         assertEquals(DeliveryMethod.PROGRESSIVE_HTTP, v.get(0).getDeliveryMethod());
@@ -113,12 +113,12 @@ class ExtractorsTest {
         site.prefs.put("max_quality", "1080p");
         site.prefs.put("max_translators", "2");
         final List<VideoStream> v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals("1080p", v.get(0).getResolution());
+        assertEquals("1080p · Дубляж", v.get(0).getResolution());
         // two translators requested only: 238 and 1 (failed) => 3 streams
         assertEquals(3, v.size());
         site.prefs.put("delivery", "hls");
         final VideoStream first360 = stream("https://rezka.ag/" + MOVIE).getVideoStreams().stream()
-                .filter(s -> s.getResolution().equals("360p")).findFirst().orElseThrow();
+                .filter(s -> s.getResolution().startsWith("360p")).findFirst().orElseThrow();
         assertEquals(DeliveryMethod.HLS, first360.getDeliveryMethod());
     }
 

@@ -111,7 +111,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .setMediaFormat(MediaFormat.MPEG_4)
                 .setDeliveryMethod(p.hls() ? DeliveryMethod.HLS : DeliveryMethod.PROGRESSIVE_HTTP)
                 .setIsVideoOnly(false)
-                .setResolution(p.quality())
+                .setResolution(p.quality() + " · " + t.name())
                 .setHeight(p.height())
                 .setAudioTrackId(t.id())
                 .setAudioTrackName(t.name())

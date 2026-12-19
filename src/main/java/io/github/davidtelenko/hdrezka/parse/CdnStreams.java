@@ -84,6 +84,10 @@ public final class CdnStreams {
         final List<Variant> variants = new ArrayList<>();
         final Matcher m = QUALITY_ENTRY.matcher(list);
         while (m.find()) {
+            if (m.group(1).contains("prem-quality")) {
+                continue; // premium tier (4K / 2K / Ultra): needs an account, out of scope for v0.1
+            }
+            final String label = org.jsoup.Jsoup.parse(m.group(1)).text().trim();
             final List<String> urls = new ArrayList<>();
             for (final String u : m.group(2).split("\\s+or\\s+")) {
                 if (u.startsWith("http")) {
@@ -91,7 +95,7 @@ public final class CdnStreams {
                 }
             }
             if (!urls.isEmpty()) {
-                variants.add(new Variant(m.group(1), height(m.group(1)), urls));
+                variants.add(new Variant(label, height(label), urls));
             }
         }
         return variants;

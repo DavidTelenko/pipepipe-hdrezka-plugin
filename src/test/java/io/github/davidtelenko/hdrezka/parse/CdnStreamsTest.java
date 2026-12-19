@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
+import java.util.List;
 
 public class CdnStreamsTest {
     private static final RezkaConfig CFG = RezkaConfig.defaults();
@@ -51,6 +52,14 @@ public class CdnStreamsTest {
         assertEquals("1080p Ultra", v.get(2).quality());
         assertEquals(2160, CdnStreams.height("4K"));
         assertEquals(1440, CdnStreams.height("2K"));
+    }
+
+    @Test
+    void premiumTiersAreDroppedAndLabelsAreCleanText() {
+        final String raw = "[360p]https://c/a.mp4,[<span class=\"pjs-prem-quality\">4K<img src=\"https://st/x.svg\"></span>]"
+                + "https://c/z.mp4,[1080p]https://c/b.mp4";
+        final var v = CdnStreams.parseVariants(raw);
+        assertEquals(List.of("360p", "1080p"), v.stream().map(CdnStreams.Variant::quality).toList());
     }
 
     @Test
