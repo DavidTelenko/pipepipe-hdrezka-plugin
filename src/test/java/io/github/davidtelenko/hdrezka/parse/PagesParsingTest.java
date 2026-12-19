@@ -89,4 +89,31 @@ public class PagesParsingTest {
         assertTrue(p.directors.isEmpty());
         assertFalse(p.isSeries());
     }
+
+    @Test
+    void nonFilmListingsAreSeriesWhenUnsure() throws IOException {
+        final List<Cards.Card> cards = Cards.parse(doc("search-the.html"), CFG);
+        final Cards.Card cartoon = cards.stream()
+                .filter(c -> c.ref().path().startsWith("cartoons/")).findFirst().orElseThrow();
+        assertTrue(cartoon.series());
+    }
+
+    @Test
+    void seriesPlayerWithoutEpisodeListStillCountsAsSeries() {
+        final MediaPage p = MediaPage.parse(Jsoup.parse(
+                "<html><script>initCDNSeriesEvents(77, 238, 3, 4, false, {});</script></html>"), CFG);
+        assertTrue(p.isSeries());
+        assertEquals(new MediaPage.Episode(3, 4), p.firstEpisode());
+    }
+
+    @Test
+    void originalTrackRanksRightAfterDefaultAndIsAlwaysPresent() {
+        final MediaPage p = MediaPage.parse(Jsoup.parse("<html><body><ul id=\"translators-list\">"
+                + "<li class=\"b-translator__item\" data-translator_id=\"5\" title=\"Other\">Other</li>"
+                + "<li class=\"b-translator__item\" data-translator_id=\"6\" data-camrip=\"1\" title=\"TS\">TS</li>"
+                + "<li class=\"b-translator__item\" data-translator_id=\"7\" title=\"Оригинал\">Оригинал</li>"
+                + "</ul><script>initCDNMoviesEvents(1, 99, false, {});</script></body></html>"), CFG);
+        // unlisted default (99) is added, original next, camrip last
+        assertEquals(List.of("99", "7", "5", "6"), p.translators.stream().map(MediaPage.Translator::id).toList());
+    }
 }

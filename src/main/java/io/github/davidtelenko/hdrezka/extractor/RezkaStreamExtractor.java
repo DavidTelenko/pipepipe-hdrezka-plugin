@@ -54,7 +54,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         if (page.isSeries()) {
             episode = ref.isEpisode() ? new MediaPage.Episode(ref.season(), ref.episode()) : page.firstEpisode();
         }
-        final int max = parseInt(runtime.setting("max_translators"), 8);
+        final int max = parseInt(runtime.setting("max_translators"), 32);
         final int cap = parseInt(runtime.setting("max_quality").replaceAll("\\D", ""), 720);
         final String delivery = runtime.setting("delivery");
         final RezkaHttp http = runtime.http();
@@ -111,7 +111,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .setMediaFormat(MediaFormat.MPEG_4)
                 .setDeliveryMethod(p.hls() ? DeliveryMethod.HLS : DeliveryMethod.PROGRESSIVE_HTTP)
                 .setIsVideoOnly(false)
-                .setResolution(p.quality() + " · " + t.name())
+                .setResolution(t.name() + " · " + p.quality())
                 .setHeight(p.height())
                 .setAudioTrackId(t.id())
                 .setAudioTrackName(t.name())

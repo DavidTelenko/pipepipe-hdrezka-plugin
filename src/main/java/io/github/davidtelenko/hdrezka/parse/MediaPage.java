@@ -21,6 +21,8 @@ public final class MediaPage {
             Pattern.compile("initCDNMoviesEvents\\(\\s*(\\d+)\\s*,\\s*(\\d+)");
     private static final Pattern INIT_SERIES =
             Pattern.compile("initCDNSeriesEvents\\(\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)\\s*,\\s*(\\d+)");
+    private static final Pattern ORIGINAL =
+            Pattern.compile("original|оригинал", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern MINUTES = Pattern.compile("(\\d+)\\s*(?:мин|min)");
 
     public record Person(RezkaRef ref, String name) {
@@ -99,6 +101,10 @@ public final class MediaPage {
 
         translators = parseTranslators(doc, cfg, translator);
         seasons = parseSeasons(doc, cfg);
+        if (seasons.isEmpty() && season > 0 && episode > 0) {
+            // The page initialises a series player but the episode list is missing or renamed.
+            seasons.put(season, new ArrayList<>(List.of(episode)));
+        }
     }
 
     public static MediaPage parse(final Document doc, final RezkaConfig cfg) {
@@ -135,19 +141,26 @@ public final class MediaPage {
                     "1".equals(el.attr("data-camrip")), "1".equals(el.attr("data-ads")),
                     "1".equals(el.attr("data-director"))));
         }
-        if (list.isEmpty() && !fallbackId.isEmpty()) {
+        if (!fallbackId.isEmpty() && list.stream().noneMatch(t -> t.id().equals(fallbackId))) {
+            // The page's own track is not always listed (single-track pages never list any).
             list.add(new Translator(fallbackId, "Original", false, false, false));
         }
-        // Default voice-over (the one the page opens on) goes first, then camrip / ads last.
+        // Default voice-over first, then the original track, then the rest; ads / camrip last.
         list.sort((a, b) -> Integer.compare(rank(a, fallbackId), rank(b, fallbackId)));
         return list;
     }
 
     private static int rank(final Translator t, final String defaultId) {
-        if (t.id().equals(defaultId) && !t.camrip()) {
+        if (t.camrip()) {
+            return 4;
+        }
+        if (t.id().equals(defaultId)) {
             return 0;
         }
-        return t.camrip() ? 2 : t.ads() ? 1 : 0;
+        if (ORIGINAL.matcher(t.name()).find()) {
+            return 1;
+        }
+        return t.ads() ? 3 : 2;
     }
 
     private static NavigableMap<Integer, List<Integer>> parseSeasons(final Document doc, final RezkaConfig cfg) {

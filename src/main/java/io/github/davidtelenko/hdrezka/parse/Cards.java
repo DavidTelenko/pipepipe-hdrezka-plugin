@@ -54,8 +54,13 @@ public final class Cards {
         return href.replaceFirst("^https?://[^/]+", "");
     }
 
+    /**
+     * Only {@code films/} pages are movies. Cartoons, anime and shows are routinely series that
+     * the listing does not flag, and a movie shown as a one-item playlist is harmless whereas a
+     * series shown as a movie is unwatchable, so when unsure we choose the playlist.
+     */
     private static boolean isSeries(final RezkaRef ref, final Element kind, final RezkaConfig cfg) {
-        if (ref.path().startsWith("series/")) {
+        if (!ref.path().startsWith("films/")) {
             return true;
         }
         return kind != null && kind.text().toLowerCase(Locale.ROOT)

@@ -62,7 +62,7 @@ class ExtractorsTest {
             if (url.startsWith(FakeSite.MIRROR + "/search/")) {
                 return FakeSite.ok(url, FakeSite.page(url.contains("q=the") ? "search-the.html" : "search-matrix.html"));
             }
-            if (url.startsWith(FakeSite.MIRROR + "/person/")) {
+            if (url.startsWith(FakeSite.MIRROR + "/person/") || url.equals(FakeSite.MIRROR + "/new/")) {
                 return FakeSite.ok(url, FakeSite.page("search-matrix.html"));
             }
             return new Response(404, "nf", Map.of(), "", null, url);
@@ -89,8 +89,8 @@ class ExtractorsTest {
         // 238 (default, 3 qualities), 56 (camrip, last); translator 1 answers failure and is skipped.
         assertEquals(6, v.size());
         assertEquals("Дубляж", v.get(0).getAudioTrackName());
-        assertEquals("720p · Дубляж", v.get(0).getResolution()); // within the 720p cap first
-        assertEquals(List.of("720p · Дубляж", "360p · Дубляж", "1080p · Дубляж"), v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
+        assertEquals("Дубляж · 720p", v.get(0).getResolution()); // within the 720p cap first
+        assertEquals(List.of("Дубляж · 720p", "Дубляж · 360p", "Дубляж · 1080p"), v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
         assertEquals("TS", v.get(3).getAudioTrackName());
         assertEquals("https://c.example/238/720.mp4", v.get(0).getContent());
         assertEquals(DeliveryMethod.PROGRESSIVE_HTTP, v.get(0).getDeliveryMethod());
@@ -113,12 +113,12 @@ class ExtractorsTest {
         site.prefs.put("max_quality", "1080p");
         site.prefs.put("max_translators", "2");
         final List<VideoStream> v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals("1080p · Дубляж", v.get(0).getResolution());
+        assertEquals("Дубляж · 1080p", v.get(0).getResolution());
         // two translators requested only: 238 and 1 (failed) => 3 streams
         assertEquals(3, v.size());
         site.prefs.put("delivery", "hls");
         final VideoStream first360 = stream("https://rezka.ag/" + MOVIE).getVideoStreams().stream()
-                .filter(s -> s.getResolution().startsWith("360p")).findFirst().orElseThrow();
+                .filter(s -> s.getResolution().endsWith("360p")).findFirst().orElseThrow();
         assertEquals(DeliveryMethod.HLS, first360.getDeliveryMethod());
     }
 
@@ -232,5 +232,15 @@ class ExtractorsTest {
             return new Response(500, "boom", Map.of(), "", null, r.url());
         };
         assertEquals("Тест", stream("https://rezka.ag/" + MOVIE).getName());
+    }
+ 
+    @Test
+    void serviceHasDefaultKioskSoHostAppDoesNotCrash() throws Exception {
+        final var kiosks = service.getKioskList();
+        assertEquals("new", kiosks.getDefaultKioskId());
+        final var k = kiosks.getDefaultKioskExtractor();
+        k.fetchPage();
+        assertEquals("New", k.getName());
+        assertEquals(9, k.getInitialPage().getItems().size());
     }
 }

@@ -5,6 +5,7 @@ import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCap
 
 import io.github.davidtelenko.hdrezka.config.RezkaConfig;
 import io.github.davidtelenko.hdrezka.extractor.RezkaChannelExtractor;
+import io.github.davidtelenko.hdrezka.extractor.RezkaKioskExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaPlaylistExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaSearchExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaStreamExtractor;
@@ -96,7 +97,16 @@ public final class RezkaService extends StreamingService {
 
     @Override
     public KioskList getKioskList() throws ExtractionException {
-        return new KioskList(this);
+        final KioskList list = new KioskList(this);
+        final ListLinkHandlerFactory factory = RezkaKioskExtractor.linkHandlerFactory();
+        try {
+            list.addKioskEntry((service, url, id) ->
+                    new RezkaKioskExtractor(service, factory.fromUrl(url), id), factory, RezkaKioskExtractor.ID);
+        } catch (final Exception e) {
+            throw new ExtractionException("Cannot register kiosk", e);
+        }
+        list.setDefaultKiosk(RezkaKioskExtractor.ID);
+        return list;
     }
 
     @Override

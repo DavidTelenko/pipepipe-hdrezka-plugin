@@ -44,8 +44,8 @@
       "type": "select",
       "title": "Voice-overs to load",
       "summary": "Each voice-over costs one request when opening a video.",
-      "values": ["2", "4", "8", "16"],
-      "default": "8"
+      "values": ["4", "8", "16", "32"],
+      "default": "32"
     },
     {
       "key": "config_url",
