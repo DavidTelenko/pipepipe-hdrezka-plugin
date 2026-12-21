@@ -29,7 +29,14 @@ public final class RezkaCommentsExtractor extends CommentsExtractor {
 
     @Override
     public void onFetchPage(final Downloader downloader) {
-        ref = RezkaRef.require(getLinkHandler().getId());
+        ref();
+    }
+
+    private RezkaRef ref() {
+        if (ref == null) {
+            ref = RezkaRef.require(getLinkHandler().getId());
+        }
+        return ref;
     }
 
     @Override
@@ -43,10 +50,11 @@ public final class RezkaCommentsExtractor extends CommentsExtractor {
     }
 
     private InfoItemsPage<CommentsInfoItem> page(final int number) throws IOException, ExtractionException {
+        final RezkaRef r = ref();
         final var runtime = Pages.rezka(getService()).runtime();
-        final String answer = runtime.http().get(runtime.config().get(RezkaConfig.EP_COMMENTS) + "?t="
-                + System.currentTimeMillis() + "&news_id=" + ref.postId() + "&cpage=" + number
-                + "&type=0&comment_id=0&skin=hdrezka");
+        final String answer = runtime.http().getAjax(runtime.config().get(RezkaConfig.EP_COMMENTS) + "?t="
+                + System.currentTimeMillis() + "&news_id=" + r.postId() + "&cstart=" + number
+                + "&type=0&comment_id=0&skin=hdrezka", "/" + r.path());
         final Comments comments;
         try {
             comments = Comments.parse(answer, runtime.config());
@@ -54,12 +62,13 @@ public final class RezkaCommentsExtractor extends CommentsExtractor {
             throw new ExtractionException("Unexpected comments answer", e);
         }
         final List<CommentsInfoItem> items = new ArrayList<>();
+        final String mirror = runtime.http().mirror();
         for (final Comments.Comment c : comments.items) {
-            final CommentsInfoItem item = new CommentsInfoItem(getServiceId(), ref.withoutFragment().canonicalUrl(), "");
+            final CommentsInfoItem item = new CommentsInfoItem(getServiceId(), r.withoutFragment().canonicalUrl(), "");
             item.setCommentId(c.id());
             item.setCommentText(new Description(c.text(), Description.PLAIN_TEXT));
             item.setUploaderName(c.author());
-            item.setUploaderAvatarUrl(c.avatar());
+            item.setUploaderAvatarUrl(c.avatar().startsWith("/") ? mirror + c.avatar() : c.avatar());
             item.setTextualUploadDate(c.date());
             item.setLikeCount(c.likes());
             items.add(item);

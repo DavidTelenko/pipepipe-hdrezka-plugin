@@ -13,7 +13,9 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.schabi.newpipe.extractor.InfoItem;
 import org.schabi.newpipe.extractor.MediaFormat;
+import org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability;
 import org.schabi.newpipe.extractor.channel.ChannelExtractor;
+import org.schabi.newpipe.extractor.comments.CommentsInfo;
 import org.schabi.newpipe.extractor.downloader.Request;
 import org.schabi.newpipe.extractor.downloader.Response;
 import org.schabi.newpipe.extractor.exceptions.AntiBotException;
@@ -262,34 +264,62 @@ class ExtractorsTest {
     }
 
     @Test
-    void commentsArePagedAsYoutubeStyleComments() throws Exception {
+    void commentsAreAdvertisedParsedAndPagedThroughCommentsInfo() throws Exception {
+        assertTrue(service.getServiceInfo().getMediaCapabilities().contains(MediaCapability.COMMENTS));
         final var base = site.handler;
         site.handler = r -> {
             if (!r.url().contains("/ajax/get_comments/")) {
                 return base.apply(r);
             }
             assertTrue(r.url().contains("news_id=77"));
-            return FakeSite.ok(r.url(), r.url().contains("cpage=1")
-                    ? "{\"success\":true,\"comments\":\"<ul><li class=\\\"comments-tree-item\\\" id=\\\"comment-id-501\\\">"
-                    + "<div class=\\\"avatar\\\"><img src=\\\"https://a.example/1.png\\\"></div><span class=\\\"name\\\">Ann</span>"
-                    + "<span class=\\\"date\\\">вчера</span><div class=\\\"text\\\">Great!</div><span class=\\\"b-comment__likes_count\\\">+7</span></li></ul>\","
-                    + "\"navigation\":\"<div class=\\\"b-navigation\\\"><span class=\\\"b-navigation__next\\\"></span></div>\"}"
-                    : "{\"success\":true,\"comments\":\"\",\"navigation\":\"\"}");
+            assertTrue(r.url().contains("cstart="));
+            assertEquals("XMLHttpRequest", r.headers().get("X-Requested-With").get(0));
+            assertEquals(FakeSite.MIRROR + "/" + SERIES, r.headers().get("Referer").get(0));
+            return FakeSite.ok(r.url(), r.url().contains("cstart=1")
+                    ? "{\"comments\":\"<ol class=\\\"comments-tree-list\\\"><li id=\\\"comments-tree-item-501\\\" class=\\\"comments-tree-item\\\" data-id=\\\"501\\\" data-indent=\\\"0\\\">"
+                    + "<div id='comment-id-501'><div class=\\\"b-comment clearfix\\\"><div class=\\\"ava\\\"><img src=\\\"https://a.example/1.png\\\"></div>"
+                    + "<div class=\\\"message\\\"><div class=\\\"info\\\"><span class=\\\"name\\\">Ann</span>, <span class=\\\"date\\\">вчера</span></div>"
+                    + "<div class=\\\"text\\\"><div id='comm-id-501'>Great!</div></div>"
+                    + "<div class=\\\"actions\\\"><span class=\\\"b-comment__likes_count\\\">(<i class=\\\"positive\\\">7</i>)</span></div></div></div></div>"
+                    + "<ol class=\\\"comments-tree-list\\\"><li id=\\\"comments-tree-item-502\\\" class=\\\"comments-tree-item\\\" data-id=\\\"502\\\" data-indent=\\\"1\\\">"
+                    + "<div id='comment-id-502'><div class=\\\"b-comment clearfix\\\"><div class=\\\"ava\\\"><img src=\\\"/uploads/2.png\\\"></div>"
+                    + "<div class=\\\"message\\\"><div class=\\\"info\\\"><span class=\\\"name\\\">Bob</span>, <span class=\\\"date\\\">сегодня</span></div>"
+                    + "<div class=\\\"text\\\"><div id='comm-id-502'>Agreed!</div></div>"
+                    + "<div class=\\\"actions\\\"><span class=\\\"b-comment__likes_count\\\">(<i>0</i>)</span></div></div></div></div></li></ol></li></ol>\","
+                    + "\"navigation\":\"<div class=\\\"b-navigation\\\"><span>1</span><a href=\\\"javascript:void(0)\\\"><span class=\\\"b-navigation__next i-sprt\\\">&nbsp;</span></a></div>\"}"
+                    : "{\"comments\":\"<ol class=\\\"comments-tree-list\\\"><li id=\\\"comments-tree-item-503\\\" class=\\\"comments-tree-item\\\" data-id=\\\"503\\\" data-indent=\\\"0\\\">"
+                    + "<div id='comment-id-503'><div class=\\\"b-comment clearfix\\\"><div class=\\\"message\\\"><div class=\\\"info\\\"><span class=\\\"name\\\">Cat</span>, <span class=\\\"date\\\">давно</span></div>"
+                    + "<div class=\\\"text\\\"><div id='comm-id-503'>Last page</div></div></div></div></div></li></ol>\","
+                    + "\"navigation\":\"<div class=\\\"b-navigation\\\"><span>2</span><span class=\\\"no-page\\\"><span class=\\\"b-navigation__next i-sprt\\\">&nbsp;</span></span></div>\"}");
         };
-        assertTrue(stream("https://rezka.ag/" + SERIES).isSupportComments());
-        final var comments = service.getCommentsExtractor(
-                service.getCommentsLHFactory().fromUrl("https://rezka.ag/" + SERIES));
-        comments.fetchPage();
-        final var first = comments.getInitialPage();
-        final var c = first.getItems().get(0);
-        assertEquals("501", c.getCommentId());
-        assertEquals("Ann", c.getUploaderName());
-        assertEquals("Great!", c.getCommentText().getContent());
-        assertEquals("вчера", c.getTextualUploadDate());
-        assertEquals(7, c.getLikeCount());
-        assertEquals("https://a.example/1.png", c.getUploaderAvatarUrl());
-        assertTrue(comments.getPage(first.getNextPage()).getItems().isEmpty());
-        assertFalse(comments.getPage(first.getNextPage()).hasNextPage());
+        final String episodeUrl = "https://rezka.ag/" + SERIES + "#s=1&e=2";
+        assertTrue(stream(episodeUrl).isSupportComments());
+
+        // Exercise PipePipe's real entry points: CommentsInfo.getInfo + CommentsInfo.getMoreItems
+        // (getMoreItems constructs a fresh CommentsExtractor and calls getPage() without fetchPage()).
+        final CommentsInfo info = CommentsInfo.getInfo(service, episodeUrl);
+        assertEquals(2, info.getRelatedItems().size());
+        final var first = info.getRelatedItems().get(0);
+        assertEquals("501", first.getCommentId());
+        assertEquals("Ann", first.getUploaderName());
+        assertEquals("Great!", first.getCommentText().getContent());
+        assertEquals("вчера", first.getTextualUploadDate());
+        assertEquals(7, first.getLikeCount());
+        assertEquals("https://a.example/1.png", first.getUploaderAvatarUrl());
+
+        final var reply = info.getRelatedItems().get(1);
+        assertEquals("502", reply.getCommentId());
+        assertEquals("Bob", reply.getUploaderName());
+        assertEquals("Agreed!", reply.getCommentText().getContent());
+        assertEquals(FakeSite.MIRROR + "/uploads/2.png", reply.getUploaderAvatarUrl());
+        assertEquals(0, reply.getLikeCount());
+
+        assertTrue(info.hasNextPage());
+        final var second = CommentsInfo.getMoreItems(service, info, info.getNextPage());
+        assertEquals(1, second.getItems().size());
+        assertEquals("503", second.getItems().get(0).getCommentId());
+        assertEquals("Last page", second.getItems().get(0).getCommentText().getContent());
+        assertFalse(second.hasNextPage());
     }
 
     @Test

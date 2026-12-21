@@ -49,6 +49,10 @@ public final class RezkaHttp {
         return send(path, null, null);
     }
 
+    public String getAjax(final String path, final String refererPath) throws IOException, ExtractionException {
+        return send(path, null, refererPath);
+    }
+
     public String postForm(final String path, final Map<String, String> form, final String refererPath)
             throws IOException, ExtractionException {
         final StringBuilder body = new StringBuilder();
@@ -70,8 +74,8 @@ public final class RezkaHttp {
             final String url = path.startsWith("http") ? path : mirror + path;
             try {
                 final Response r = body == null
-                        ? downloader.get().get(url, headers(mirror, null))
-                        : downloader.get().post(url, headers(mirror, refererPath), body);
+                        ? downloader.get().get(url, headers(mirror, refererPath, false))
+                        : downloader.get().post(url, headers(mirror, refererPath, true), body);
                 final String text = r.responseBody();
                 if (Challenge.isChallenge(config.get(), text)) {
                     throw new ReCaptchaException("HDRezka asks to pass an anti-bot check", mirror + "/");
@@ -95,7 +99,7 @@ public final class RezkaHttp {
         throw last;
     }
 
-    private Map<String, List<String>> headers(final String mirror, final String refererPath) {
+    private Map<String, List<String>> headers(final String mirror, final String refererPath, final boolean formBody) {
         final Map<String, List<String>> h = new LinkedHashMap<>();
         h.put("User-Agent", List.of(config.get().get(RezkaConfig.CONST_USER_AGENT)));
         h.put("Accept-Language", List.of("ru,en;q=0.8"));
@@ -106,7 +110,9 @@ public final class RezkaHttp {
         }
         if (refererPath != null) {
             h.put("X-Requested-With", List.of("XMLHttpRequest"));
-            h.put("Content-Type", new ArrayList<>(List.of("application/x-www-form-urlencoded; charset=UTF-8")));
+            if (formBody) {
+                h.put("Content-Type", new ArrayList<>(List.of("application/x-www-form-urlencoded; charset=UTF-8")));
+            }
         }
         return h;
     }

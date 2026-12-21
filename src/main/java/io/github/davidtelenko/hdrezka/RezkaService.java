@@ -1,7 +1,9 @@
 package io.github.davidtelenko.hdrezka;
 
-import static java.util.Collections.singletonList;
+import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.COMMENTS;
 import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCapability.VIDEO;
+
+import java.util.List;
 
 import io.github.davidtelenko.hdrezka.config.RezkaConfig;
 import io.github.davidtelenko.hdrezka.extractor.RezkaChannelExtractor;
@@ -37,7 +39,7 @@ public final class RezkaService extends StreamingService {
     private final RezkaRuntime runtime;
 
     public RezkaService(final int id, final PluginPreferences preferences) {
-        super(id, "HDRezka", singletonList(VIDEO));
+        super(id, "HDRezka", List.of(VIDEO, COMMENTS));
         this.runtime = new RezkaRuntime(preferences, this::getTokens);
     }
 

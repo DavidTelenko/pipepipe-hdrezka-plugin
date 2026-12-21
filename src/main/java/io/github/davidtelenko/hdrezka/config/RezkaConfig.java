@@ -91,9 +91,9 @@ public final class RezkaConfig {
         DEFAULTS.put(SEL_COMMENT_AUTHOR, ".name");
         DEFAULTS.put(SEL_COMMENT_TEXT, ".text");
         DEFAULTS.put(SEL_COMMENT_DATE, ".date");
-        DEFAULTS.put(SEL_COMMENT_AVATAR, ".avatar img");
+        DEFAULTS.put(SEL_COMMENT_AVATAR, ".ava img, .avatar img");
         DEFAULTS.put(SEL_COMMENT_LIKES, ".b-comment__likes_count, .likes_count");
-        DEFAULTS.put(SEL_COMMENTS_NEXT, ".b-navigation__next");
+        DEFAULTS.put(SEL_COMMENTS_NEXT, ".b-navigation a:has(.b-navigation__next)");
         DEFAULTS.put(EP_COMMENTS, "/ajax/get_comments/");
         DEFAULTS.put(EP_SEARCH, "/search/?do=search&subaction=search&q=%s&page=%d");
         DEFAULTS.put(EP_CDN, "/ajax/get_cdn_series/");

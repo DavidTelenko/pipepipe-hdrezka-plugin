@@ -37,19 +37,27 @@ public final class Comments {
             return new Comments(items, false);
         }
         for (final Element el : Jsoup.parseBodyFragment(o.getString("comments", "")).select(cfg.get(RezkaConfig.SEL_COMMENT))) {
-            final String text = text(el, cfg.get(RezkaConfig.SEL_COMMENT_TEXT));
+            final Element scope = ownScope(el);
+            final String text = text(scope, cfg.get(RezkaConfig.SEL_COMMENT_TEXT));
             if (text.isEmpty()) {
                 continue;
             }
-            final Element avatar = el.selectFirst(cfg.get(RezkaConfig.SEL_COMMENT_AVATAR));
-            final Matcher likes = DIGITS.matcher(text(el, cfg.get(RezkaConfig.SEL_COMMENT_LIKES)));
-            items.add(new Comment(el.id().replaceAll("\\D", ""), text(el, cfg.get(RezkaConfig.SEL_COMMENT_AUTHOR)),
-                    text, text(el, cfg.get(RezkaConfig.SEL_COMMENT_DATE)),
+            final Element avatar = scope.selectFirst(cfg.get(RezkaConfig.SEL_COMMENT_AVATAR));
+            final Matcher likes = DIGITS.matcher(text(scope, cfg.get(RezkaConfig.SEL_COMMENT_LIKES)));
+            final String id = el.id().replaceAll("\\D", "");
+            items.add(new Comment(id.isEmpty() ? el.attr("data-id") : id,
+                    text(scope, cfg.get(RezkaConfig.SEL_COMMENT_AUTHOR)),
+                    text, text(scope, cfg.get(RezkaConfig.SEL_COMMENT_DATE)),
                     avatar == null ? "" : avatar.attr("src"), likes.find() ? Integer.parseInt(likes.group()) : 0));
         }
         final boolean next = !items.isEmpty()
                 && !Jsoup.parseBodyFragment(o.getString("navigation", "")).select(cfg.get(RezkaConfig.SEL_COMMENTS_NEXT)).isEmpty();
         return new Comments(items, next);
+    }
+
+    private static Element ownScope(final Element el) {
+        final Element own = el.selectFirst("> div > .b-comment, > .b-comment");
+        return own != null ? own : el;
     }
 
     private static String text(final Element root, final String selector) {
