@@ -174,6 +174,25 @@ class ExtractorsTest {
     }
 
     @Test
+    void seasonsOfOtherVoiceOversAreMerged() throws Exception {
+        final var base = site.handler;
+        site.handler = r -> {
+            if (r.httpMethod().equals("POST") && "get_episodes".equals(FakeSite.field(r, "action"))) {
+                return FakeSite.ok(r.url(), FakeSite.field(r, "translator_id").equals("238")
+                        ? "{\"success\":true,\"episodes\":\"<ul><li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"3\\\" data-episode_id=\\\"1\\\">1</li></ul>\"}"
+                        : "{\"success\":false}");
+            }
+            return base.apply(r);
+        };
+        final PlaylistExtractor all = service.getPlaylistExtractor(
+                service.getPlaylistLHFactory().fromUrl("https://rezka.ag/" + SERIES + "#list"));
+        all.fetchPage();
+        assertEquals(6, all.getStreamCount());
+        assertEquals("https://rezka.ag/" + SERIES + "#s=3&e=1",
+                all.getInitialPage().getItems().get(5).getUrl());
+    }
+
+    @Test
     void moviePlaylistFallsBackToSingleItem() throws Exception {
         final PlaylistExtractor p = service.getPlaylistExtractor(
                 service.getPlaylistLHFactory().fromUrl("https://rezka.ag/" + MOVIE + "#list"));

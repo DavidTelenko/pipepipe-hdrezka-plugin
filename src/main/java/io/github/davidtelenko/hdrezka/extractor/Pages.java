@@ -6,6 +6,9 @@ import io.github.davidtelenko.hdrezka.linkhandler.RezkaRef;
 import io.github.davidtelenko.hdrezka.parse.Cards;
 import io.github.davidtelenko.hdrezka.parse.MediaPage;
 
+import com.grack.nanojson.JsonParser;
+import com.grack.nanojson.JsonParserException;
+
 import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.schabi.newpipe.extractor.InfoItem;
@@ -20,7 +23,9 @@ import org.schabi.newpipe.extractor.stream.StreamType;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /** Helpers shared by the extractors: fetching documents and turning cards into info items. */
@@ -42,6 +47,38 @@ final class Pages {
             throws IOException, ExtractionException {
         final RezkaConfig cfg = rezka(service).runtime().config();
         return MediaPage.parse(fetch(service, "/" + ref.path()), cfg);
+    }
+
+    /**
+     * Like {@link #fetchMedia} but also asks for the episode list of every voice-over (up to the
+     * configured count): the page only lists the seasons of its default one, so e.g. Fargo showed
+     * a single season.
+     */
+    static MediaPage fetchSeries(final StreamingService service, final RezkaRef ref)
+            throws IOException, ExtractionException {
+        final var runtime = rezka(service).runtime();
+        final MediaPage page = fetchMedia(service, ref);
+        if (!page.isSeries()) {
+            return page;
+        }
+        final int max = RezkaStreamExtractor.parseInt(runtime.setting("max_translators"), 32);
+        for (final MediaPage.Translator t : page.translators.subList(0, Math.min(max, page.translators.size()))) {
+            final Map<String, String> form = new LinkedHashMap<>();
+            form.put("id", ref.postId());
+            form.put("translator_id", t.id());
+            form.put("action", "get_episodes");
+            try {
+                final String answer = runtime.http().postForm(
+                        runtime.config().get(RezkaConfig.EP_CDN) + "?t=" + System.currentTimeMillis(),
+                        form, "/" + ref.path());
+                if (JsonParser.object().from(answer).get("episodes") instanceof String html) {
+                    page.addEpisodes(html, runtime.config());
+                }
+            } catch (final JsonParserException e) {
+                // this voice-over has nothing more to add
+            }
+        }
+        return page;
     }
 
     static StreamInfoItem stream(final int serviceId, final String url, final String name) {

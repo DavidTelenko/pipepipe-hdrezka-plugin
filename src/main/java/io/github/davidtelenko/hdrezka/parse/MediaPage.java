@@ -3,6 +3,7 @@ package io.github.davidtelenko.hdrezka.parse;
 import io.github.davidtelenko.hdrezka.config.RezkaConfig;
 import io.github.davidtelenko.hdrezka.linkhandler.RezkaRef;
 
+import org.jsoup.Jsoup;
 import org.jsoup.nodes.Document;
 import org.jsoup.nodes.Element;
 
@@ -100,7 +101,8 @@ public final class MediaPage {
         defaultEpisode = episode;
 
         translators = parseTranslators(doc, cfg, translator);
-        seasons = parseSeasons(doc, cfg);
+        seasons = new TreeMap<>();
+        collectEpisodes(doc, cfg, seasons);
         if (seasons.isEmpty() && season > 0 && episode > 0) {
             // The page initialises a series player but the episode list is missing or renamed.
             seasons.put(season, new ArrayList<>(List.of(episode)));
@@ -163,9 +165,17 @@ public final class MediaPage {
         return t.ads() ? 3 : 2;
     }
 
-    private static NavigableMap<Integer, List<Integer>> parseSeasons(final Document doc, final RezkaConfig cfg) {
-        final NavigableMap<Integer, List<Integer>> map = new TreeMap<>();
-        for (final Element el : doc.select(cfg.get(RezkaConfig.SEL_EPISODES))) {
+    /**
+     * Merges the episodes of an HTML fragment (the {@code get_episodes} answer for one voice-over)
+     * into {@link #seasons}: a voice-over may offer seasons the page's default one lacks.
+     */
+    public void addEpisodes(final String html, final RezkaConfig cfg) {
+        collectEpisodes(Jsoup.parseBodyFragment(html), cfg, seasons);
+    }
+
+    private static void collectEpisodes(final Element root, final RezkaConfig cfg,
+                                        final NavigableMap<Integer, List<Integer>> map) {
+        for (final Element el : root.select(cfg.get(RezkaConfig.SEL_EPISODES))) {
             try {
                 final int s = Integer.parseInt(el.attr("data-season_id"));
                 final int e = Integer.parseInt(el.attr("data-episode_id"));
@@ -178,7 +188,6 @@ public final class MediaPage {
             }
         }
         map.values().forEach(l -> l.sort(null));
-        return map;
     }
 
     private static String text(final Document doc, final String selector) {

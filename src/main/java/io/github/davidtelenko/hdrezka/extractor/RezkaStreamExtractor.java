@@ -131,7 +131,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .build();
     }
 
-    private static int parseInt(final String s, final int fallback) {
+    static int parseInt(final String s, final int fallback) {
         try {
             return Integer.parseInt(s.trim());
         } catch (final NumberFormatException e) {

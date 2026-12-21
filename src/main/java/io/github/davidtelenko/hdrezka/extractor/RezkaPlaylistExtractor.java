@@ -28,7 +28,7 @@ public final class RezkaPlaylistExtractor extends PlaylistExtractor {
     @Override
     public void onFetchPage(final Downloader downloader) throws IOException, ExtractionException {
         ref = RezkaRef.require(getLinkHandler().getId());
-        page = Pages.fetchMedia(getService(), ref);
+        page = Pages.fetchSeries(getService(), ref);
     }
 
     @Override
