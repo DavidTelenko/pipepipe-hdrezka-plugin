@@ -81,6 +81,20 @@ final class Pages {
         return page;
     }
 
+    /** One episode of {@code page} as a list item; season 0 stands for a movie mistaken for a series. */
+    static StreamInfoItem episodeItem(final int serviceId, final RezkaRef ref, final MediaPage page,
+                                      final MediaPage.Episode e) {
+        final boolean movie = e.season() == 0;
+        final StreamInfoItem item = stream(serviceId,
+                (movie ? ref.withoutFragment() : ref.episode(e.season(), e.episode())).canonicalUrl(),
+                movie ? page.title : page.title + " S" + e.season() + "E" + e.episode());
+        item.setThumbnailUrl(page.cover);
+        item.setDuration(page.durationSeconds);
+        item.setUploaderName(page.primaryDirector().map(MediaPage.Person::name).orElse(""));
+        item.setUploaderUrl(page.primaryDirector().map(p -> p.ref().canonicalUrl()).orElse(""));
+        return item;
+    }
+
     static StreamInfoItem stream(final int serviceId, final String url, final String name) {
         return new StreamInfoItem(serviceId, url, name, StreamType.VIDEO_STREAM);
     }

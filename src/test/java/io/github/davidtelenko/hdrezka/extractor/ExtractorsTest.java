@@ -1,6 +1,7 @@
 package io.github.davidtelenko.hdrezka.extractor;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -190,6 +191,17 @@ class ExtractorsTest {
         assertEquals(6, all.getStreamCount());
         assertEquals("https://rezka.ag/" + SERIES + "#s=3&e=1",
                 all.getInitialPage().getItems().get(5).getUrl());
+    }
+
+    @Test
+    void followingEpisodesAreRelatedItemsForAutoEnqueue() throws Exception {
+        final StreamExtractor e = stream("https://rezka.ag/" + SERIES + "#s=1&e=2");
+        assertTrue(e.isSupportRelatedItems());
+        assertEquals(List.of("https://rezka.ag/" + SERIES + "#s=1&e=3", "https://rezka.ag/" + SERIES + "#s=2&e=1",
+                        "https://rezka.ag/" + SERIES + "#s=2&e=2"),
+                ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector) e.getRelatedItems()).getItems()
+                        .stream().map(StreamInfoItem::getUrl).toList());
+        assertFalse(stream("https://rezka.ag/" + MOVIE).isSupportRelatedItems());
     }
 
     @Test

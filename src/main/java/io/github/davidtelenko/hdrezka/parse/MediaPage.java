@@ -130,6 +130,19 @@ public final class MediaPage {
         return new Episode(first.getKey(), first.getValue().get(0));
     }
 
+    /** Episodes after {@code current} in watching order (empty for movies and the last episode). */
+    public List<Episode> episodesAfter(final Episode current) {
+        final List<Episode> list = new ArrayList<>();
+        for (final Map.Entry<Integer, List<Integer>> season : seasons.tailMap(current.season(), true).entrySet()) {
+            for (final int e : season.getValue()) {
+                if (season.getKey() > current.season() || e > current.episode()) {
+                    list.add(new Episode(season.getKey(), e));
+                }
+            }
+        }
+        return list;
+    }
+
     private static List<Translator> parseTranslators(final Document doc, final RezkaConfig cfg,
                                                      final String fallbackId) {
         final List<Translator> list = new ArrayList<>();

@@ -20,6 +20,7 @@ import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.Description;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
+import org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector;
 import org.schabi.newpipe.extractor.stream.StreamType;
 import org.schabi.newpipe.extractor.stream.SubtitlesStream;
 import org.schabi.newpipe.extractor.stream.VideoStream;
@@ -150,6 +151,22 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         } catch (final NumberFormatException e) {
             return fallback;
         }
+    }
+
+    @Override
+    public boolean isSupportRelatedItems() {
+        return episode != null;
+    }
+
+    /** The following episodes, which is what the host's auto-enqueue plays next. */
+    @Override
+    public StreamInfoItemsCollector getRelatedItems() {
+        final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
+        if (episode != null) {
+            collector.addAll(page.episodesAfter(episode).stream()
+                    .map(e -> Pages.episodeItem(getServiceId(), ref, page, e)).toList());
+        }
+        return collector;
     }
 
     @Override

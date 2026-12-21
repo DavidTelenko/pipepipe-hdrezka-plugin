@@ -70,15 +70,7 @@ public final class RezkaPlaylistExtractor extends PlaylistExtractor {
     public InfoItemsPage<StreamInfoItem> getInitialPage() {
         final List<StreamInfoItem> items = new ArrayList<>();
         for (final MediaPage.Episode e : episodes()) {
-            final boolean movie = e.season() == 0;
-            final StreamInfoItem item = Pages.stream(getServiceId(),
-                    (movie ? ref.withoutFragment() : ref.episode(e.season(), e.episode())).canonicalUrl(),
-                    movie ? page.title : page.title + " S" + e.season() + "E" + e.episode());
-            item.setThumbnailUrl(page.cover);
-            item.setDuration(page.durationSeconds);
-            item.setUploaderName(getUploaderName());
-            item.setUploaderUrl(getUploaderUrl());
-            items.add(item);
+            items.add(Pages.episodeItem(getServiceId(), ref, page, e));
         }
         return new InfoItemsPage<>(items, null, new ArrayList<>());
     }
