@@ -27,7 +27,7 @@
       "key": "max_quality",
       "type": "string",
       "title": "Preferred quality",
-      "summary": "Part of a quality name, e.g. 1080 or Ultra; comma-separated for priority. Matching qualities come first, then lower ones, then higher.",
+      "summary": "Part of a quality name (e.g. 1080, Ultra, 720; comma-separated for priority). Locks to the best match so PipePipe plays it by default; leave empty to list all qualities.",
       "default": "1080"
     },
     {

@@ -26,6 +26,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
 /** Helpers shared by the extractors: fetching documents and turning cards into info items. */
@@ -56,13 +57,27 @@ final class Pages {
      */
     static MediaPage fetchSeries(final StreamingService service, final RezkaRef ref)
             throws IOException, ExtractionException {
-        final var runtime = rezka(service).runtime();
         final MediaPage page = fetchMedia(service, ref);
-        if (!page.isSeries()) {
-            return page;
+        if (page.isSeries()) {
+            loadEpisodes(service, ref, page, null);
         }
+        return page;
+    }
+
+    /**
+     * Merges episode lists from voice-overs (in preferred order) into {@code page}, stopping early
+     * once {@code stopWhen} holds (or loading all configured voice-overs when {@code null}).
+     */
+    static void loadEpisodes(final StreamingService service, final RezkaRef ref, final MediaPage page,
+                             final BooleanSupplier stopWhen) throws IOException, ExtractionException {
+        if (stopWhen != null && stopWhen.getAsBoolean()) {
+            return;
+        }
+        final var runtime = rezka(service).runtime();
         final int max = RezkaStreamExtractor.parseInt(runtime.setting("max_translators"), 32);
-        for (final MediaPage.Translator t : page.translators.subList(0, Math.min(max, page.translators.size()))) {
+        final List<MediaPage.Translator> translators =
+                RezkaStreamExtractor.preferredFirst(page.translators, runtime.setting("preferred_audio"));
+        for (final MediaPage.Translator t : translators.subList(0, Math.min(max, translators.size()))) {
             final Map<String, String> form = new LinkedHashMap<>();
             form.put("id", ref.postId());
             form.put("translator_id", t.id());
@@ -73,12 +88,14 @@ final class Pages {
                         form, "/" + ref.path());
                 if (JsonParser.object().from(answer).get("episodes") instanceof String html) {
                     page.addEpisodes(html, runtime.config());
+                    if (stopWhen != null && stopWhen.getAsBoolean()) {
+                        return;
+                    }
                 }
             } catch (final JsonParserException e) {
                 // this voice-over has nothing more to add
             }
         }
-        return page;
     }
 
     /** One episode of {@code page} as a list item; season 0 stands for a movie mistaken for a series. */

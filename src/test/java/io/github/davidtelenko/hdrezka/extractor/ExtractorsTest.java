@@ -21,12 +21,14 @@ import org.schabi.newpipe.extractor.exceptions.ContentNotAvailableException;
 import org.schabi.newpipe.extractor.playlist.PlaylistExtractor;
 import org.schabi.newpipe.extractor.playlist.PlaylistInfoItem;
 import org.schabi.newpipe.extractor.search.SearchExtractor;
+import org.schabi.newpipe.extractor.stream.AudioStream;
 import org.schabi.newpipe.extractor.stream.DeliveryMethod;
 import org.schabi.newpipe.extractor.stream.StreamExtractor;
 import org.schabi.newpipe.extractor.stream.StreamInfoItem;
 import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 class ExtractorsTest {
@@ -84,15 +86,22 @@ class ExtractorsTest {
         assertEquals("https://rezka.ag/person/5-lana", e.getUploaderUrl());
         assertEquals("Лана", e.getUploaderName());
         assertEquals(45 * 60, e.getLength());
-        assertTrue(e.getAudioStreams().isEmpty());
 
+        // 238 (default) and 56 (camrip); translator 1 answers failure and is skipped.
+        final List<AudioStream> a = e.getAudioStreams();
+        assertEquals(2, a.size());
+        assertEquals("238", a.get(0).getAudioTrackId());
+        assertEquals("Дубляж (default)", a.get(0).getAudioTrackName());
+        assertEquals("56", a.get(1).getAudioTrackId());
+        assertEquals("TS", a.get(1).getAudioTrackName());
+
+        // With max_quality="720p", each translator locks to its single best-matching quality with clean resolution label.
         final List<VideoStream> v = e.getVideoStreams();
-        // 238 (default, 3 qualities), 56 (camrip, last); translator 1 answers failure and is skipped.
-        assertEquals(6, v.size());
-        assertEquals("Дубляж", v.get(0).getAudioTrackName());
-        assertEquals("Дубляж · 720p", v.get(0).getResolution()); // within the 720p cap first
-        assertEquals(List.of("Дубляж · 720p", "Дубляж · 360p", "Дубляж · 1080p"), v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
-        assertEquals("TS", v.get(3).getAudioTrackName());
+        assertEquals(2, v.size());
+        assertEquals("Дубляж (default)", v.get(0).getAudioTrackName());
+        assertEquals("720p", v.get(0).getResolution());
+        assertEquals("TS", v.get(1).getAudioTrackName());
+        assertEquals("720p", v.get(1).getResolution());
         assertEquals("https://c.example/238/720.mp4", v.get(0).getContent());
         assertEquals(DeliveryMethod.PROGRESSIVE_HTTP, v.get(0).getDeliveryMethod());
         assertEquals(FakeSite.MIRROR + "/", v.get(0).getRequestHeaders().get("Referer"));
@@ -114,12 +123,17 @@ class ExtractorsTest {
         site.prefs.put("max_quality", "1080p");
         site.prefs.put("max_translators", "2");
         final List<VideoStream> v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals("Дубляж · 1080p", v.get(0).getResolution());
-        // two translators requested only: 238 and 1 (failed) => 3 streams
-        assertEquals(3, v.size());
+        assertEquals("1080p", v.get(0).getResolution());
+        // two translators requested only: 238 and 1 (failed) => 1 locked stream
+        assertEquals(1, v.size());
+
+        // Empty max_quality lists all qualities so PipePipe's own default resolution and quality menu work.
+        site.prefs.put("max_quality", "");
         site.prefs.put("delivery", "hls");
-        final VideoStream first360 = stream("https://rezka.ag/" + MOVIE).getVideoStreams().stream()
-                .filter(s -> s.getResolution().endsWith("360p")).findFirst().orElseThrow();
+        final List<VideoStream> all = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
+        assertEquals(List.of("1080p", "720p", "360p"), all.stream().map(VideoStream::getResolution).toList());
+        final VideoStream first360 = all.stream()
+                .filter(s -> s.getResolution().equals("360p")).findFirst().orElseThrow();
         assertEquals(DeliveryMethod.HLS, first360.getDeliveryMethod());
     }
 
@@ -194,11 +208,12 @@ class ExtractorsTest {
     }
 
     @Test
-    void followingEpisodesAreRelatedItemsForAutoEnqueue() throws Exception {
+    void relatedItemsContainsOnlyImmediateNextEpisodeForDeterministicAutoEnqueue() throws Exception {
+        // PipePipe shuffles getRelatedItems() for non-YouTube services, so returning more than one
+        // episode causes random jumps (e.g. S1E1 -> S5E7).
         final StreamExtractor e = stream("https://rezka.ag/" + SERIES + "#s=1&e=2");
         assertTrue(e.isSupportRelatedItems());
-        assertEquals(List.of("https://rezka.ag/" + SERIES + "#s=1&e=3", "https://rezka.ag/" + SERIES + "#s=2&e=1",
-                        "https://rezka.ag/" + SERIES + "#s=2&e=2"),
+        assertEquals(List.of("https://rezka.ag/" + SERIES + "#s=1&e=3"),
                 ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector) e.getRelatedItems()).getItems()
                         .stream().map(StreamInfoItem::getUrl).toList());
         assertFalse(stream("https://rezka.ag/" + MOVIE).isSupportRelatedItems());
@@ -207,31 +222,43 @@ class ExtractorsTest {
     @Test
     void autoEnqueueContinuesWithSameSeasonThenNextSeasonAndStopsAtTheEnd() throws Exception {
         final String base = "https://rezka.ag/" + SERIES;
-        assertEquals(base + "#s=1&e=2", firstRelated(base + "#s=1&e=1"));
-        assertEquals(base + "#s=2&e=1", firstRelated(base + "#s=1&e=3"));
-        assertEquals(null, firstRelated(base + "#s=2&e=2"));
+        assertEquals(List.of(base + "#s=1&e=2"), relatedUrls(base + "#s=1&e=1"));
+        assertEquals(List.of(base + "#s=2&e=1"), relatedUrls(base + "#s=1&e=3"));
+        assertEquals(List.of(), relatedUrls(base + "#s=2&e=2"));
     }
 
     @Test
     void autoEnqueueSeesSeasonsOnlyOfferedByVoiceOverEpisodeLists() throws Exception {
         final var base = site.handler;
+        // Simulate Fargo: page HTML only lists Season 5, while get_episodes supplies Season 1..5.
         site.handler = r -> {
+            if (r.url().equals(FakeSite.MIRROR + "/" + SERIES)) {
+                return FakeSite.ok(r.url(), FakeSite.page("series-page.html").replace(
+                        "<li class=\"b-simple_episode__item\" data-season_id=\"1\" data-episode_id=\"1\">Серия 1</li>"
+                                + "<li class=\"b-simple_episode__item\" data-season_id=\"1\" data-episode_id=\"2\">Серия 2</li>"
+                                + "<li class=\"b-simple_episode__item\" data-season_id=\"1\" data-episode_id=\"3\">Серия 3</li>"
+                                + "<li class=\"b-simple_episode__item\" data-season_id=\"2\" data-episode_id=\"1\">Серия 1</li>"
+                                + "<li class=\"b-simple_episode__item\" data-season_id=\"2\" data-episode_id=\"2\">Серия 2</li>",
+                        "<li class=\"b-simple_episode__item\" data-season_id=\"5\" data-episode_id=\"7\">Серия 7</li>"));
+            }
             if (r.httpMethod().equals("POST") && "get_episodes".equals(FakeSite.field(r, "action"))) {
                 return FakeSite.ok(r.url(), FakeSite.field(r, "translator_id").equals("238")
-                        ? "{\"success\":true,\"episodes\":\"<ul><li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"5\\\" data-episode_id=\\\"7\\\">7</li></ul>\"}"
+                        ? "{\"success\":true,\"episodes\":\"<ul>"
+                        + "<li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"1\\\" data-episode_id=\\\"1\\\">1</li>"
+                        + "<li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"1\\\" data-episode_id=\\\"2\\\">2</li>"
+                        + "<li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"5\\\" data-episode_id=\\\"7\\\">7</li></ul>\"}"
                         : "{\"success\":false}");
             }
             return base.apply(r);
         };
         final String url = "https://rezka.ag/" + SERIES;
-        assertEquals(url + "#s=1&e=2", firstRelated(url + "#s=1&e=1"));
-        assertEquals(url + "#s=5&e=7", firstRelated(url + "#s=2&e=2"));
+        assertEquals(List.of(url + "#s=1&e=2"), relatedUrls(url + "#s=1&e=1"));
+        assertEquals(List.of(url + "#s=5&e=7"), relatedUrls(url + "#s=1&e=2"));
     }
 
-    private String firstRelated(final String url) throws Exception {
-        final var items = ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector)
-                stream(url).getRelatedItems()).getItems();
-        return items.isEmpty() ? null : items.get(0).getUrl();
+    private List<String> relatedUrls(final String url) throws Exception {
+        return ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector)
+                stream(url).getRelatedItems()).getItems().stream().map(StreamInfoItem::getUrl).toList();
     }
 
     @Test
@@ -266,10 +293,38 @@ class ExtractorsTest {
     }
 
     @Test
-    void preferredAudioTrackIsLoadedFirst() throws Exception {
+    void preferredAudioTrackIsSelectedByHostEvenWhenOriginalExists() throws Exception {
+        // Make all three translators (238 Дубляж, 1 Original + subs, 56 TS) succeed.
+        final var base = site.handler;
+        site.handler = r -> r.httpMethod().equals("POST")
+                && r.url().startsWith(FakeSite.MIRROR + "/ajax/get_cdn_series/")
+                ? FakeSite.ok(r.url(), cdnJson(FakeSite.field(r, "translator_id"), false))
+                : base.apply(r);
+
         site.prefs.put("preferred_audio", "ts");
-        final var v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals("TS", v.get(0).getAudioTrackName());
+        final StreamExtractor tsExt = stream("https://rezka.ag/" + MOVIE);
+        assertEquals("56", pipePipeDefaultTrackId(tsExt.getAudioStreams()));
+        assertEquals("TS (default)", tsExt.getAudioStreams().get(0).getAudioTrackName());
+        assertTrue(tsExt.getAudioStreams().stream().anyMatch(a -> a.getAudioTrackName().equals("Orig. + subs")));
+
+        site.prefs.put("preferred_audio", "orig");
+        final StreamExtractor origExt = stream("https://rezka.ag/" + MOVIE);
+        assertEquals("1", pipePipeDefaultTrackId(origExt.getAudioStreams()));
+        assertEquals("Original + subs", origExt.getAudioStreams().get(0).getAudioTrackName());
+    }
+
+    /** Mirrors PipePipe's {@code StreamFilters.filterAudioStreamsByLanguage(..., "original")}. */
+    private static String pipePipeDefaultTrackId(final List<AudioStream> streams) {
+        for (final String marker : List.of("original", "default")) {
+            final List<AudioStream> marked = streams.stream()
+                    .filter(s -> s.getAudioTrackName().toLowerCase(Locale.ROOT).contains(marker))
+                    .toList();
+            if (!marked.isEmpty()) {
+                assertEquals(1, marked.size(), "Host marker '" + marker + "' must match uniquely");
+                return marked.get(0).getAudioTrackId();
+            }
+        }
+        return streams.get(0).getAudioTrackId();
     }
 
     @Test

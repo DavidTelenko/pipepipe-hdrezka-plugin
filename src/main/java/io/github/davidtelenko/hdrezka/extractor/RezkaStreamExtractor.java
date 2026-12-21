@@ -28,18 +28,26 @@ import org.schabi.newpipe.extractor.stream.VideoStream;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /**
- * A movie or one episode. Every voice-over is requested separately and exposed as its own set of
- * (muxed) video streams tagged with the voice-over's name as audio track.
+ * A movie or one episode. Each voice-over is exposed as an {@link AudioStream} (so PipePipe's
+ * audio-track selector and default-track logic work) paired with muxed {@link VideoStream}s tagged
+ * with the same {@code audioTrackId}.
  */
 public final class RezkaStreamExtractor extends StreamExtractor {
+    private static final Pattern HOST_ORIGINAL_MARKER = Pattern.compile("(?i)original");
+    private static final Pattern HOST_DEFAULT_MARKER = Pattern.compile("(?i)default");
+
     private RezkaRef ref;
     private MediaPage page;
     private MediaPage.Episode episode;
+    private final List<AudioStream> audios = new ArrayList<>();
     private final List<VideoStream> videos = new ArrayList<>();
     private final List<SubtitlesStream> subtitles = new ArrayList<>();
 
@@ -58,13 +66,17 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         }
         final int max = parseInt(runtime.setting("max_translators"), 32);
         final String quality = runtime.setting("max_quality");
+        final boolean lockQuality = !new Preference(quality).isEmpty();
         final String delivery = runtime.setting("delivery");
         final RezkaHttp http = runtime.http();
         final Map<String, SubtitlesStream> subs = new LinkedHashMap<>();
+        final List<MediaPage.Translator> translators = preferredFirst(page.translators,
+                runtime.setting("preferred_audio"));
+        final List<MediaPage.Translator> candidates = translators.subList(0, Math.min(max, translators.size()));
+        final boolean multipleTracks = candidates.size() > 1;
         ExtractionException failure = null;
 
-        for (final MediaPage.Translator t : preferredFirst(page.translators, runtime.setting("preferred_audio"))
-                .subList(0, Math.min(max, page.translators.size()))) {
+        for (final MediaPage.Translator t : candidates) {
             try {
                 final CdnStreams cdn = CdnStreams.parse(
                         http.postForm(cfg.get(RezkaConfig.EP_CDN) + "?t=" + System.currentTimeMillis(),
@@ -72,8 +84,18 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 if (cdn == null) {
                     continue;
                 }
-                for (final QualitySelector.Pick p : QualitySelector.rank(cdn.variants, quality, delivery)) {
-                    videos.add(video(t, p, http));
+                final List<QualitySelector.Pick> ranked = QualitySelector.rank(cdn.variants, quality, delivery);
+                if (ranked.isEmpty()) {
+                    continue;
+                }
+                final boolean isDefault = audios.isEmpty();
+                final String trackName = audioTrackDisplayName(t.name(), isDefault, multipleTracks);
+                final QualitySelector.Pick audioPick = ranked.stream()
+                        .min(Comparator.comparingInt(QualitySelector.Pick::height)).orElse(ranked.get(0));
+                audios.add(audio(t, trackName, audioPick, http));
+                final List<QualitySelector.Pick> exposed = lockQuality ? List.of(ranked.get(0)) : ranked;
+                for (final QualitySelector.Pick p : exposed) {
+                    videos.add(video(t, trackName, p, http));
                 }
                 for (final CdnStreams.Subtitle s : cdn.subtitles) {
                     subs.putIfAbsent(s.url(), subtitle(s, http));
@@ -107,19 +129,63 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         return f;
     }
 
-    private VideoStream video(final MediaPage.Translator t, final QualitySelector.Pick p, final RezkaHttp http) {
+    private AudioStream audio(final MediaPage.Translator t, final String trackName,
+                              final QualitySelector.Pick p, final RezkaHttp http) {
+        return new AudioStream.Builder()
+                .setId(t.id() + "-audio")
+                .setContent(p.url(), true)
+                .setMediaFormat(MediaFormat.M4A)
+                .setDeliveryMethod(p.hls() ? DeliveryMethod.HLS : DeliveryMethod.PROGRESSIVE_HTTP)
+                .setAverageBitrate(128)
+                .setAudioTrackId(t.id())
+                .setAudioTrackName(trackName)
+                .setRequestHeaders(http.streamHeaders())
+                .build();
+    }
+
+    private VideoStream video(final MediaPage.Translator t, final String trackName,
+                              final QualitySelector.Pick p, final RezkaHttp http) {
         return new VideoStream.Builder()
                 .setId(t.id() + "-" + p.quality() + (p.hls() ? "-hls" : ""))
                 .setContent(p.url(), true)
                 .setMediaFormat(MediaFormat.MPEG_4)
                 .setDeliveryMethod(p.hls() ? DeliveryMethod.HLS : DeliveryMethod.PROGRESSIVE_HTTP)
                 .setIsVideoOnly(false)
-                .setResolution(t.name() + " · " + p.quality())
+                .setResolution(resolutionLabel(p))
                 .setHeight(p.height())
                 .setAudioTrackId(t.id())
-                .setAudioTrackName(t.name())
+                .setAudioTrackName(trackName)
                 .setRequestHeaders(http.streamHeaders())
                 .build();
+    }
+
+    /**
+     * Shapes the track name so PipePipe's {@code StreamFilters.filterAudioStreamsByLanguage}
+     * (which selects the first track containing {@code "original"}, else {@code "default"})
+     * deterministically chooses our preferred track while leaving all other voice-overs selectable.
+     */
+    static String audioTrackDisplayName(final String name, final boolean isDefault, final boolean multipleTracks) {
+        if (!multipleTracks) {
+            return name;
+        }
+        if (isDefault) {
+            final String lower = name.toLowerCase(Locale.ROOT);
+            return lower.contains("original") || lower.contains("default") ? name : name + " (default)";
+        }
+        final String withoutOriginal = HOST_ORIGINAL_MARKER.matcher(name).replaceAll("Orig.");
+        return HOST_DEFAULT_MARKER.matcher(withoutOriginal).replaceAll("Def.");
+    }
+
+    /** Formats a quality label so PipePipe's {@code VideoStreamSelector} parses its height cleanly. */
+    static String resolutionLabel(final QualitySelector.Pick p) {
+        final String q = p.quality().trim();
+        if (q.equalsIgnoreCase("2K")) {
+            return "1440p";
+        }
+        if (q.equalsIgnoreCase("4K")) {
+            return "2160p";
+        }
+        return q;
     }
 
     private SubtitlesStream subtitle(final CdnStreams.Subtitle s, final RezkaHttp http) {
@@ -141,7 +207,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
             return all;
         }
         final List<MediaPage.Translator> sorted = new ArrayList<>(all);
-        sorted.sort(java.util.Comparator.comparingInt(t -> pref.rank(t.name())));
+        sorted.sort(Comparator.comparingInt(t -> pref.rank(t.name())));
         return sorted;
     }
 
@@ -163,15 +229,19 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         return episode != null;
     }
 
-    /** The following episodes, which is what the host's auto-enqueue plays next. */
+    /**
+     * The single immediate next episode for PipePipe's auto-enqueue. PipePipe shuffles all items
+     * in {@code getRelatedItems()} for non-YouTube services, so returning more than one episode
+     * would enqueue a random later episode.
+     */
     @Override
     public StreamInfoItemsCollector getRelatedItems() throws IOException, ExtractionException {
         final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
         if (episode != null) {
-            // The stream page lists only its default season; the full tree is needed to cross seasons.
-            final MediaPage full = Pages.fetchSeries(getService(), ref);
-            collector.addAll(full.episodesAfter(episode).stream()
-                    .map(e -> Pages.episodeItem(getServiceId(), ref, full, e)).toList());
+            Pages.loadEpisodes(getService(), ref, page,
+                    () -> page.hasEpisode(episode.season(), episode.episode() + 1));
+            page.episodesAfter(episode).stream().findFirst()
+                    .ifPresent(next -> collector.addAll(List.of(Pages.episodeItem(getServiceId(), ref, page, next))));
         }
         return collector;
     }
@@ -208,7 +278,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
 
     @Override
     public List<AudioStream> getAudioStreams() {
-        return List.of();
+        return audios;
     }
 
     @Override

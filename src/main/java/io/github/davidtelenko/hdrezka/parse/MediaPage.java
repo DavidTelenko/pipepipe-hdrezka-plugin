@@ -130,6 +130,12 @@ public final class MediaPage {
         return new Episode(first.getKey(), first.getValue().get(0));
     }
 
+    /** Whether {@code (season, episode)} is already present in {@link #seasons}. */
+    public boolean hasEpisode(final int season, final int episode) {
+        final List<Integer> eps = seasons.get(season);
+        return eps != null && eps.contains(episode);
+    }
+
     /** Episodes after {@code current} in watching order (empty for movies and the last episode). */
     public List<Episode> episodesAfter(final Episode current) {
         final List<Episode> list = new ArrayList<>();

@@ -5,8 +5,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * A user preference such as {@code "Original, eng"}: comma-separated name fragments in priority
- * order, each matched case-insensitively as a substring.
+ * A user preference such as {@code "Original, eng"} or {@code "Ultra, 1080"}: comma-separated
+ * fragments in priority order, matched case-insensitively as substrings.
  */
 public final class Preference {
     private final List<String> needles;
@@ -20,6 +20,10 @@ public final class Preference {
         return needles.isEmpty();
     }
 
+    public List<String> needles() {
+        return needles;
+    }
+
     /** Index of the first fragment contained in {@code name}; {@link Integer#MAX_VALUE} when none matches. */
     public int rank(final String name) {
         final String n = name == null ? "" : name.toLowerCase(Locale.ROOT);
@@ -29,16 +33,5 @@ public final class Preference {
             }
         }
         return Integer.MAX_VALUE;
-    }
-
-    /** Digits of the first fragment, e.g. 1080 for {@code "1080p"}; 0 when there are none. */
-    public int firstNumber() {
-        for (final String s : needles) {
-            final String digits = s.replaceAll("\\D", "");
-            if (!digits.isEmpty()) {
-                return Integer.parseInt(digits);
-            }
-        }
-        return 0;
     }
 }

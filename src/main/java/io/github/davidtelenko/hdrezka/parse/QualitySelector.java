@@ -5,11 +5,12 @@ import io.github.davidtelenko.hdrezka.parse.CdnStreams.Variant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
- * Chooses which URL to play per quality and orders qualities so the best quality-to-speed
- * trade-off comes first: the variants whose label matches the preference (a fragment such as 1080 or Ultra), then everything within the user's cap, highest first (more pixels, still
- * affordable), then anything above the cap, lowest first (least extra bandwidth).
+ * Chooses which URL to play per quality and orders qualities by the user's preference:
+ * fragments matching the label or height first (in preference order, exact label before substring),
+ * then anything within the preferred height descending, then anything above it ascending.
  */
 public final class QualitySelector {
     private QualitySelector() {
@@ -21,7 +22,7 @@ public final class QualitySelector {
     /** @param delivery {@code auto} (MP4 first, HLS fallback), {@code mp4} or {@code hls} (each with fallback). */
     public static List<Pick> rank(final List<Variant> variants, final String preferred, final String delivery) {
         final Preference pref = new Preference(preferred);
-        final int capHeight = pref.firstNumber() > 0 ? pref.firstNumber() : Integer.MAX_VALUE;
+        final int capHeight = capHeight(pref);
         final List<Pick> picks = new ArrayList<>();
         for (final Variant v : variants) {
             final String mp4 = firstMatching(v, false);
@@ -33,10 +34,44 @@ public final class QualitySelector {
             }
         }
         picks.sort(Comparator
-                .comparingInt((Pick p) -> pref.firstNumber() > 0 && p.height() == pref.firstNumber() ? -1 : pref.rank(p.quality()))
+                .comparingInt((Pick p) -> qualityRank(pref, p))
+                .thenComparing((Pick p) -> !isExactMatch(pref, p))
                 .thenComparing((Pick p) -> p.height() > capHeight)
-                .thenComparing(p -> p.height() > capHeight ? p.height() : -p.height()));
+                .thenComparingInt(p -> p.height() > capHeight ? p.height() : -p.height())
+                .thenComparing((Pick p) -> !p.quality().toLowerCase(Locale.ROOT).contains("ultra")));
         return picks;
+    }
+
+    private static int qualityRank(final Preference pref, final Pick p) {
+        final String q = p.quality().toLowerCase(Locale.ROOT).trim();
+        final List<String> needles = pref.needles();
+        for (int i = 0; i < needles.size(); i++) {
+            final String needle = needles.get(i);
+            if (q.contains(needle)) {
+                return i;
+            }
+            final int h = CdnStreams.height(needle);
+            if (h > 0 && p.height() == h) {
+                return i;
+            }
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private static boolean isExactMatch(final Preference pref, final Pick p) {
+        final int rank = qualityRank(pref, p);
+        return rank < pref.needles().size()
+                && p.quality().toLowerCase(Locale.ROOT).trim().equals(pref.needles().get(rank));
+    }
+
+    private static int capHeight(final Preference pref) {
+        for (final String needle : pref.needles()) {
+            final int h = CdnStreams.height(needle);
+            if (h > 0) {
+                return h;
+            }
+        }
+        return Integer.MAX_VALUE;
     }
 
     static boolean isHls(final String url) {
