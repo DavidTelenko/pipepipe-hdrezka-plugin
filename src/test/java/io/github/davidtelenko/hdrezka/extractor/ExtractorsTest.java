@@ -193,6 +193,13 @@ class ExtractorsTest {
     }
 
     @Test
+    void preferredAudioTrackIsLoadedFirst() throws Exception {
+        site.prefs.put("preferred_audio", "ts");
+        final var v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
+        assertEquals("TS", v.get(0).getAudioTrackName());
+    }
+
+    @Test
     void moviePlaylistFallsBackToSingleItem() throws Exception {
         final PlaylistExtractor p = service.getPlaylistExtractor(
                 service.getPlaylistLHFactory().fromUrl("https://rezka.ag/" + MOVIE + "#list"));

@@ -48,6 +48,13 @@
       "default": "32"
     },
     {
+      "key": "preferred_audio",
+      "type": "string",
+      "title": "Preferred audio track",
+      "summary": "Part of a voice-over name, e.g. Original or Дубляж. Matching tracks are listed first. Empty = site order.",
+      "default": ""
+    },
+    {
       "key": "config_url",
       "type": "string",
       "title": "Remote config URL",

@@ -34,6 +34,7 @@ final class FakeSite extends Downloader implements PluginPreferences {
         prefs.put("max_quality", "720p");
         prefs.put("delivery", "auto");
         prefs.put("max_translators", "8");
+        prefs.put("preferred_audio", "");
     }
 
     RezkaService install() {
