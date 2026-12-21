@@ -27,7 +27,7 @@
       "key": "max_quality",
       "type": "string",
       "title": "Preferred quality",
-      "summary": "Part of a quality name (e.g. 1080, Ultra, 720; comma-separated for priority). Locks to the best match so PipePipe plays it by default; leave empty to list all qualities.",
+      "summary": "Part of a quality name (e.g. Ultra, 1080, 720; comma-separated for priority). Lists all qualities, puts matches first and preselects the preferred variant within the same resolution (e.g. 1080p Ultra vs 1080p). PipePipe's Default resolution setting controls the target resolution height.",
       "default": "1080"
     },
     {

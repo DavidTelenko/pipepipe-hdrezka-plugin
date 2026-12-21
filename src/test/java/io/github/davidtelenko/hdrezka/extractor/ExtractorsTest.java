@@ -97,13 +97,15 @@ class ExtractorsTest {
         assertEquals("56", a.get(1).getAudioTrackId());
         assertEquals("TS", a.get(1).getAudioTrackName());
 
-        // With max_quality="720p", each translator locks to its single best-matching quality with clean resolution label.
+        // With max_quality="720p", all qualities stay listed per translator, preferred first with clean resolution labels.
         final List<VideoStream> v = e.getVideoStreams();
-        assertEquals(2, v.size());
+        assertEquals(6, v.size());
         assertEquals("Дубляж (default)", v.get(0).getAudioTrackName());
-        assertEquals("720p", v.get(0).getResolution());
-        assertEquals("TS", v.get(1).getAudioTrackName());
-        assertEquals("720p", v.get(1).getResolution());
+        assertEquals(List.of("720p", "360p", "1080p"),
+                v.subList(0, 3).stream().map(VideoStream::getResolution).toList());
+        assertEquals("TS", v.get(3).getAudioTrackName());
+        assertEquals(List.of("720p", "360p", "1080p"),
+                v.subList(3, 6).stream().map(VideoStream::getResolution).toList());
         assertEquals("https://c.example/238/720.mp4", v.get(0).getContent());
         assertEquals(DeliveryMethod.PROGRESSIVE_HTTP, v.get(0).getDeliveryMethod());
         assertEquals(FakeSite.MIRROR + "/", v.get(0).getRequestHeaders().get("Referer"));
@@ -124,19 +126,43 @@ class ExtractorsTest {
     void settingsDriveQualityDeliveryAndTranslatorCount() throws Exception {
         site.prefs.put("max_quality", "1080p");
         site.prefs.put("max_translators", "2");
-        final List<VideoStream> v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals("1080p", v.get(0).getResolution());
-        // two translators requested only: 238 and 1 (failed) => 1 locked stream
-        assertEquals(1, v.size());
-
-        // Empty max_quality lists all qualities so PipePipe's own default resolution and quality menu work.
-        site.prefs.put("max_quality", "");
         site.prefs.put("delivery", "hls");
-        final List<VideoStream> all = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
-        assertEquals(List.of("1080p", "720p", "360p"), all.stream().map(VideoStream::getResolution).toList());
-        final VideoStream first360 = all.stream()
+        final List<VideoStream> v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
+        // two translators requested only: 238 and 1 (failed) => all 3 qualities of 238 kept, preferred first
+        assertEquals(List.of("1080p", "720p", "360p"), v.stream().map(VideoStream::getResolution).toList());
+        final VideoStream first360 = v.stream()
                 .filter(s -> s.getResolution().equals("360p")).findFirst().orElseThrow();
         assertEquals(DeliveryMethod.HLS, first360.getDeliveryMethod());
+    }
+
+    @Test
+    void preferredQualityKeepsAllQualitiesAndPreselectsPreferredSameResolutionVariant() throws Exception {
+        final var base = site.handler;
+        final String variants = "[360p]https://c.example/360.mp4,[720p]https://c.example/720.mp4,"
+                + "[1080p]https://c.example/1080.mp4,[1080p Ultra]https://c.example/1080u.mp4,"
+                + "[2K]https://c.example/2k.mp4";
+        final String json = "{\"success\":true,\"url\":\"" + CdnStreamsTest.obfuscate(variants) + "\",\"subtitle\":false}";
+        site.handler = r -> r.httpMethod().equals("POST") && r.url().contains("/ajax/get_cdn_series/")
+                ? FakeSite.ok(r.url(), json)
+                : base.apply(r);
+        site.prefs.put("max_translators", "1");
+
+        // Prefer Ultra: all 5 qualities remain exposed, and PipePipe's same-height tie-breaker
+        // (lower bitrate wins in VideoStreamSelector.compareVideoStreamResolution) picks 1080p Ultra.
+        site.prefs.put("max_quality", "ultra, 1080");
+        final List<VideoStream> ultraPref = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
+        assertEquals(List.of("1080p Ultra", "1080p", "720p", "360p", "1440p"),
+                ultraPref.stream().map(VideoStream::getResolution).toList());
+        final VideoStream ultra1 = ultraPref.get(0);
+        final VideoStream plain1 = ultraPref.get(1);
+        assertTrue(ultra1.getBitrate() < plain1.getBitrate());
+
+        // Prefer plain 1080p: all 5 qualities remain exposed, and plain 1080p beats 1080p Ultra.
+        site.prefs.put("max_quality", "1080p");
+        final List<VideoStream> plainPref = stream("https://rezka.ag/" + MOVIE).getVideoStreams();
+        assertEquals(List.of("1080p", "1080p Ultra", "720p", "360p", "1440p"),
+                plainPref.stream().map(VideoStream::getResolution).toList());
+        assertTrue(plainPref.get(0).getBitrate() < plainPref.get(1).getBitrate());
     }
 
     @Test

@@ -66,7 +66,6 @@ public final class RezkaStreamExtractor extends StreamExtractor {
         }
         final int max = parseInt(runtime.setting("max_translators"), 32);
         final String quality = runtime.setting("max_quality");
-        final boolean lockQuality = !new Preference(quality).isEmpty();
         final String delivery = runtime.setting("delivery");
         final RezkaHttp http = runtime.http();
         final Map<String, SubtitlesStream> subs = new LinkedHashMap<>();
@@ -93,9 +92,8 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 final QualitySelector.Pick audioPick = ranked.stream()
                         .min(Comparator.comparingInt(QualitySelector.Pick::height)).orElse(ranked.get(0));
                 audios.add(audio(t, trackName, audioPick, http));
-                final List<QualitySelector.Pick> exposed = lockQuality ? List.of(ranked.get(0)) : ranked;
-                for (final QualitySelector.Pick p : exposed) {
-                    videos.add(video(t, trackName, p, http));
+                for (int i = 0; i < ranked.size(); i++) {
+                    videos.add(video(t, trackName, ranked.get(i), i + 1, http));
                 }
                 for (final CdnStreams.Subtitle s : cdn.subtitles) {
                     subs.putIfAbsent(s.url(), subtitle(s, http));
@@ -143,8 +141,15 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .build();
     }
 
+    /**
+     * Builds a video stream with {@code preferenceRank} (1 = most preferred) encoded in
+     * {@code bitrate}. PipePipe's {@code VideoStreamSelector.compareVideoStreamResolution} breaks
+     * same-resolution ties (e.g. {@code 1080p Ultra} vs {@code 1080p}) by preferring lower bitrate
+     * values, so this deterministically preselects the preferred variant while keeping every
+     * quality in the menu.
+     */
     private VideoStream video(final MediaPage.Translator t, final String trackName,
-                              final QualitySelector.Pick p, final RezkaHttp http) {
+                              final QualitySelector.Pick p, final int preferenceRank, final RezkaHttp http) {
         return new VideoStream.Builder()
                 .setId(t.id() + "-" + p.quality() + (p.hls() ? "-hls" : ""))
                 .setContent(p.url(), true)
@@ -153,6 +158,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .setIsVideoOnly(false)
                 .setResolution(resolutionLabel(p))
                 .setHeight(p.height())
+                .setBitrate(preferenceRank)
                 .setAudioTrackId(t.id())
                 .setAudioTrackName(trackName)
                 .setRequestHeaders(http.streamHeaders())
