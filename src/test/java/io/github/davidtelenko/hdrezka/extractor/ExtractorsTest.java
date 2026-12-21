@@ -212,6 +212,22 @@ class ExtractorsTest {
         assertEquals(null, firstRelated(base + "#s=2&e=2"));
     }
 
+    @Test
+    void autoEnqueueSeesSeasonsOnlyOfferedByVoiceOverEpisodeLists() throws Exception {
+        final var base = site.handler;
+        site.handler = r -> {
+            if (r.httpMethod().equals("POST") && "get_episodes".equals(FakeSite.field(r, "action"))) {
+                return FakeSite.ok(r.url(), FakeSite.field(r, "translator_id").equals("238")
+                        ? "{\"success\":true,\"episodes\":\"<ul><li class=\\\"b-simple_episode__item\\\" data-season_id=\\\"5\\\" data-episode_id=\\\"7\\\">7</li></ul>\"}"
+                        : "{\"success\":false}");
+            }
+            return base.apply(r);
+        };
+        final String url = "https://rezka.ag/" + SERIES;
+        assertEquals(url + "#s=1&e=2", firstRelated(url + "#s=1&e=1"));
+        assertEquals(url + "#s=5&e=7", firstRelated(url + "#s=2&e=2"));
+    }
+
     private String firstRelated(final String url) throws Exception {
         final var items = ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector)
                 stream(url).getRelatedItems()).getItems();

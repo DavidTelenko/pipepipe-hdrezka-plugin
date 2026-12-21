@@ -5,6 +5,7 @@ import io.github.davidtelenko.hdrezka.linkhandler.RezkaRef;
 import io.github.davidtelenko.hdrezka.net.RezkaHttp;
 import io.github.davidtelenko.hdrezka.parse.CdnStreams;
 import io.github.davidtelenko.hdrezka.parse.MediaPage;
+import io.github.davidtelenko.hdrezka.parse.Preference;
 import io.github.davidtelenko.hdrezka.parse.QualitySelector;
 
 import com.grack.nanojson.JsonParserException;
@@ -56,7 +57,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
             episode = ref.isEpisode() ? new MediaPage.Episode(ref.season(), ref.episode()) : page.firstEpisode();
         }
         final int max = parseInt(runtime.setting("max_translators"), 32);
-        final int cap = parseInt(runtime.setting("max_quality").replaceAll("\\D", ""), 720);
+        final String quality = runtime.setting("max_quality");
         final String delivery = runtime.setting("delivery");
         final RezkaHttp http = runtime.http();
         final Map<String, SubtitlesStream> subs = new LinkedHashMap<>();
@@ -71,7 +72,7 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 if (cdn == null) {
                     continue;
                 }
-                for (final QualitySelector.Pick p : QualitySelector.rank(cdn.variants, cap, delivery)) {
+                for (final QualitySelector.Pick p : QualitySelector.rank(cdn.variants, quality, delivery)) {
                     videos.add(video(t, p, http));
                 }
                 for (final CdnStreams.Subtitle s : cdn.subtitles) {
@@ -133,15 +134,14 @@ public final class RezkaStreamExtractor extends StreamExtractor {
                 .build();
     }
 
-    /** Voice-overs whose name contains {@code preferred} (case-insensitive) first, order otherwise kept. */
+    /** Voice-overs matching the preference first (in its priority order), the site order otherwise kept. */
     static List<MediaPage.Translator> preferredFirst(final List<MediaPage.Translator> all, final String preferred) {
-        final String needle = preferred == null ? "" : preferred.trim().toLowerCase(java.util.Locale.ROOT);
-        if (needle.isEmpty()) {
+        final Preference pref = new Preference(preferred);
+        if (pref.isEmpty()) {
             return all;
         }
         final List<MediaPage.Translator> sorted = new ArrayList<>(all);
-        sorted.sort(java.util.Comparator.comparingInt(
-                t -> t.name().toLowerCase(java.util.Locale.ROOT).contains(needle) ? 0 : 1));
+        sorted.sort(java.util.Comparator.comparingInt(t -> pref.rank(t.name())));
         return sorted;
     }
 
@@ -165,11 +165,13 @@ public final class RezkaStreamExtractor extends StreamExtractor {
 
     /** The following episodes, which is what the host's auto-enqueue plays next. */
     @Override
-    public StreamInfoItemsCollector getRelatedItems() {
+    public StreamInfoItemsCollector getRelatedItems() throws IOException, ExtractionException {
         final StreamInfoItemsCollector collector = new StreamInfoItemsCollector(getServiceId());
         if (episode != null) {
-            collector.addAll(page.episodesAfter(episode).stream()
-                    .map(e -> Pages.episodeItem(getServiceId(), ref, page, e)).toList());
+            // The stream page lists only its default season; the full tree is needed to cross seasons.
+            final MediaPage full = Pages.fetchSeries(getService(), ref);
+            collector.addAll(full.episodesAfter(episode).stream()
+                    .map(e -> Pages.episodeItem(getServiceId(), ref, full, e)).toList());
         }
         return collector;
     }

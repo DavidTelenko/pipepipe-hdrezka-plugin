@@ -25,11 +25,10 @@
     },
     {
       "key": "max_quality",
-      "type": "select",
-      "title": "Preferred maximum quality",
-      "summary": "Streams above this are listed after the ones within it.",
-      "values": ["360p", "480p", "720p", "1080p", "2160p"],
-      "default": "720p"
+      "type": "string",
+      "title": "Preferred quality",
+      "summary": "Part of a quality name, e.g. 1080 or Ultra; comma-separated for priority. Matching qualities come first, then lower ones, then higher.",
+      "default": "1080"
     },
     {
       "key": "delivery",
@@ -51,7 +50,7 @@
       "key": "preferred_audio",
       "type": "string",
       "title": "Preferred audio track",
-      "summary": "Part of a voice-over name, e.g. Original or Дубляж. Matching tracks are listed first. Empty = site order.",
+      "summary": "Part of a voice-over name, e.g. Original or Дубляж; comma-separated for priority. Matching tracks are listed first. Empty = site order.",
       "default": ""
     },
     {

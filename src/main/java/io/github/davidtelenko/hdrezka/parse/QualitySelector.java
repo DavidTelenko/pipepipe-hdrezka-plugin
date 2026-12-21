@@ -8,7 +8,7 @@ import java.util.List;
 
 /**
  * Chooses which URL to play per quality and orders qualities so the best quality-to-speed
- * trade-off comes first: everything within the user's cap, highest first (more pixels, still
+ * trade-off comes first: the variants whose label matches the preference (a fragment such as 1080 or Ultra), then everything within the user's cap, highest first (more pixels, still
  * affordable), then anything above the cap, lowest first (least extra bandwidth).
  */
 public final class QualitySelector {
@@ -19,7 +19,9 @@ public final class QualitySelector {
     }
 
     /** @param delivery {@code auto} (MP4 first, HLS fallback), {@code mp4} or {@code hls} (each with fallback). */
-    public static List<Pick> rank(final List<Variant> variants, final int capHeight, final String delivery) {
+    public static List<Pick> rank(final List<Variant> variants, final String preferred, final String delivery) {
+        final Preference pref = new Preference(preferred);
+        final int capHeight = pref.firstNumber() > 0 ? pref.firstNumber() : Integer.MAX_VALUE;
         final List<Pick> picks = new ArrayList<>();
         for (final Variant v : variants) {
             final String mp4 = firstMatching(v, false);
@@ -31,7 +33,8 @@ public final class QualitySelector {
             }
         }
         picks.sort(Comparator
-                .comparing((Pick p) -> p.height() > capHeight)
+                .comparingInt((Pick p) -> pref.firstNumber() > 0 && p.height() == pref.firstNumber() ? -1 : pref.rank(p.quality()))
+                .thenComparing((Pick p) -> p.height() > capHeight)
                 .thenComparing(p -> p.height() > capHeight ? p.height() : -p.height()));
         return picks;
     }
