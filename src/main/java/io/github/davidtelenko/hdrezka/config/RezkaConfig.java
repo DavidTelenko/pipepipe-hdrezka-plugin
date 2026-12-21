@@ -43,9 +43,17 @@ public final class RezkaConfig {
     public static final String SEL_PERSON_NAME = "sel.person_name";
     public static final String SEL_PERSON_AVATAR = "sel.person_avatar";
     public static final String SEL_PERSON_INFO = "sel.person_info";
+    public static final String SEL_COMMENT = "sel.comment";
+    public static final String SEL_COMMENT_AUTHOR = "sel.comment_author";
+    public static final String SEL_COMMENT_TEXT = "sel.comment_text";
+    public static final String SEL_COMMENT_DATE = "sel.comment_date";
+    public static final String SEL_COMMENT_AVATAR = "sel.comment_avatar";
+    public static final String SEL_COMMENT_LIKES = "sel.comment_likes";
+    public static final String SEL_COMMENTS_NEXT = "sel.comments_next";
     // Endpoints (paths relative to the active mirror)
     public static final String EP_SEARCH = "ep.search";
     public static final String EP_CDN = "ep.cdn";
+    public static final String EP_COMMENTS = "ep.comments";
     // Constants
     public static final String CONST_TRASH = "const.trash";
     public static final String CONST_USER_AGENT = "const.user_agent";
@@ -79,6 +87,14 @@ public final class RezkaConfig {
         DEFAULTS.put(SEL_PERSON_NAME, ".b-post__title h1, h1");
         DEFAULTS.put(SEL_PERSON_AVATAR, ".b-sidecover img, .b-person__photo img");
         DEFAULTS.put(SEL_PERSON_INFO, ".b-person__career, .b-post__description_text");
+        DEFAULTS.put(SEL_COMMENT, ".comments-tree-item");
+        DEFAULTS.put(SEL_COMMENT_AUTHOR, ".name");
+        DEFAULTS.put(SEL_COMMENT_TEXT, ".text");
+        DEFAULTS.put(SEL_COMMENT_DATE, ".date");
+        DEFAULTS.put(SEL_COMMENT_AVATAR, ".avatar img");
+        DEFAULTS.put(SEL_COMMENT_LIKES, ".b-comment__likes_count, .likes_count");
+        DEFAULTS.put(SEL_COMMENTS_NEXT, ".b-navigation__next");
+        DEFAULTS.put(EP_COMMENTS, "/ajax/get_comments/");
         DEFAULTS.put(EP_SEARCH, "/search/?do=search&subaction=search&q=%s&page=%d");
         DEFAULTS.put(EP_CDN, "/ajax/get_cdn_series/");
         DEFAULTS.put(CONST_TRASH, "@#!^$");

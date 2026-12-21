@@ -205,6 +205,37 @@ class ExtractorsTest {
     }
 
     @Test
+    void commentsArePagedAsYoutubeStyleComments() throws Exception {
+        final var base = site.handler;
+        site.handler = r -> {
+            if (!r.url().contains("/ajax/get_comments/")) {
+                return base.apply(r);
+            }
+            assertTrue(r.url().contains("news_id=77"));
+            return FakeSite.ok(r.url(), r.url().contains("cpage=1")
+                    ? "{\"success\":true,\"comments\":\"<ul><li class=\\\"comments-tree-item\\\" id=\\\"comment-id-501\\\">"
+                    + "<div class=\\\"avatar\\\"><img src=\\\"https://a.example/1.png\\\"></div><span class=\\\"name\\\">Ann</span>"
+                    + "<span class=\\\"date\\\">вчера</span><div class=\\\"text\\\">Great!</div><span class=\\\"b-comment__likes_count\\\">+7</span></li></ul>\","
+                    + "\"navigation\":\"<div class=\\\"b-navigation\\\"><span class=\\\"b-navigation__next\\\"></span></div>\"}"
+                    : "{\"success\":true,\"comments\":\"\",\"navigation\":\"\"}");
+        };
+        assertTrue(stream("https://rezka.ag/" + SERIES).isSupportComments());
+        final var comments = service.getCommentsExtractor(
+                service.getCommentsLHFactory().fromUrl("https://rezka.ag/" + SERIES));
+        comments.fetchPage();
+        final var first = comments.getInitialPage();
+        final var c = first.getItems().get(0);
+        assertEquals("501", c.getCommentId());
+        assertEquals("Ann", c.getUploaderName());
+        assertEquals("Great!", c.getCommentText().getContent());
+        assertEquals("вчера", c.getTextualUploadDate());
+        assertEquals(7, c.getLikeCount());
+        assertEquals("https://a.example/1.png", c.getUploaderAvatarUrl());
+        assertTrue(comments.getPage(first.getNextPage()).getItems().isEmpty());
+        assertFalse(comments.getPage(first.getNextPage()).hasNextPage());
+    }
+
+    @Test
     void preferredAudioTrackIsLoadedFirst() throws Exception {
         site.prefs.put("preferred_audio", "ts");
         final var v = stream("https://rezka.ag/" + MOVIE).getVideoStreams();

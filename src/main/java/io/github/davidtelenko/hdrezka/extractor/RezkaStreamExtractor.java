@@ -154,6 +154,11 @@ public final class RezkaStreamExtractor extends StreamExtractor {
     }
 
     @Override
+    public boolean isSupportComments() {
+        return true;
+    }
+
+    @Override
     public boolean isSupportRelatedItems() {
         return episode != null;
     }

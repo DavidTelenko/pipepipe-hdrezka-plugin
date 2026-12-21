@@ -8,6 +8,7 @@ HDRezka. Design: [docs/spec.md](docs/spec.md). **v0.1: anonymous playback only.*
 | Movie / episode | stream | Each voice-over is a set of muxed MP4/HLS streams, tagged with the voice-over name (audio track). Subtitles (VTT/SRT) attached. |
 | Series | playlist (`#list`) | Search returns series as playlists of all episodes; a season is `#s=N`. |
 | Director | channel | `/person/...` pages, filmography as video list. |
+| Comments | comments | Site comments, paged (flat; replies are not nested). Selectors live in the remote config. |
 | Search | search | Movies as streams, series as playlists, paged. |
 
 Item URLs always use the canonical host `https://rezka.ag` plus the site path (and `#s=2&e=5` for
@@ -19,7 +20,7 @@ re-checked every 10 minutes, rotated on failure).
 
 Mirror override, preferred maximum quality (streams within the cap first, highest first; the rest
 after, lowest first), delivery (`auto` = MP4 else HLS / `mp4` / `hls`), number of voice-overs loaded
-(one request each) and the remote config URL.
+(one request each), preferred audio track (part of a voice-over name, listed first) and the remote config URL.
 
 ## Anti-bot
 

@@ -5,6 +5,7 @@ import static org.schabi.newpipe.extractor.StreamingService.ServiceInfo.MediaCap
 
 import io.github.davidtelenko.hdrezka.config.RezkaConfig;
 import io.github.davidtelenko.hdrezka.extractor.RezkaChannelExtractor;
+import io.github.davidtelenko.hdrezka.extractor.RezkaCommentsExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaKioskExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaPlaylistExtractor;
 import io.github.davidtelenko.hdrezka.extractor.RezkaSearchExtractor;
@@ -77,7 +78,7 @@ public final class RezkaService extends StreamingService {
 
     @Override
     public ListLinkHandlerFactory getCommentsLHFactory() {
-        return null;
+        return RezkaLinkHandlerFactory.stream();
     }
 
     @Override
@@ -133,6 +134,6 @@ public final class RezkaService extends StreamingService {
     @Override
     public CommentsExtractor getCommentsExtractor(final ListLinkHandler linkHandler)
             throws ExtractionException {
-        throw new ExtractionException("Comments are not supported");
+        return new RezkaCommentsExtractor(this, linkHandler);
     }
 }
