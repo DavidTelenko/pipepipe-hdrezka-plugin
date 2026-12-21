@@ -205,6 +205,20 @@ class ExtractorsTest {
     }
 
     @Test
+    void autoEnqueueContinuesWithSameSeasonThenNextSeasonAndStopsAtTheEnd() throws Exception {
+        final String base = "https://rezka.ag/" + SERIES;
+        assertEquals(base + "#s=1&e=2", firstRelated(base + "#s=1&e=1"));
+        assertEquals(base + "#s=2&e=1", firstRelated(base + "#s=1&e=3"));
+        assertEquals(null, firstRelated(base + "#s=2&e=2"));
+    }
+
+    private String firstRelated(final String url) throws Exception {
+        final var items = ((org.schabi.newpipe.extractor.stream.StreamInfoItemsCollector)
+                stream(url).getRelatedItems()).getItems();
+        return items.isEmpty() ? null : items.get(0).getUrl();
+    }
+
+    @Test
     void commentsArePagedAsYoutubeStyleComments() throws Exception {
         final var base = site.handler;
         site.handler = r -> {
